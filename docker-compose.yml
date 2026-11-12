@@ -1,0 +1,77 @@
+networks:
+  default:
+    name: MyReminders
+    external: true
+
+volumes:
+  postgres_data:
+
+services:
+  fluent-bit:
+    image: cr.fluentbit.io/fluent/fluent-bit:latest
+    ports:
+      - "24224:24224"
+      - "2020:2020"
+    command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
+    volumes:
+      - ./fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf
+      - ./logs:/logs
+    profiles: ["no_deps"]
+
+  postgres:
+    image: postgres:latest
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_PASSWORD=remadmin
+    volumes:
+      - ./db/scripts/init-postgres.sh:/docker-entrypoint-initdb.d/init-postgres.sh
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready --dbname my_reminders --username remadmin" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    profiles: ["deps"]
+
+  wait_for_dependents:
+    image: ${BUILD_REGISTRY}/waiter:latest
+    environment:
+      - WAIT_HOSTS=fluent-bit:24224,postgres:5432
+      - WAIT_SLEEP_INTERVAL=${WAIT_SLEEP_INTERVAL:-2}
+      - WAIT_TIMEOUT=${WAIT_TIMEOUT:-120}
+    depends_on:
+      - postgres
+    profiles: ["deps"]
+
+  integration-tests:
+    image: ${DOCKER_REGISTRY}/${TEST_APP}:${BUILD_VERSION}
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
+    #   target: app
+    #   secrets:
+    #     - build_config
+    #   args:
+    #     BUILDER_VERSION: ${BUILDER_VERSION}
+    #     DOCKER_VERSION: ${DOCKER_VERSION}
+    #     DOCKER_REGISTRY: ${DOCKER_REGISTRY}
+    #     APP: ${TEST_APP}
+    #     CACHE_COUNTER: ${CACHE_COUNTER}
+    # environment:
+    #   - spring.profiles.active=production,test,containerized
+    #   - spring.application.name=${TEST_APP}
+    #   - spring.config.import=configserver:${CONFSRV_URL}
+    #   - spring.cloud.config.uri=${CONFSRV_URL}
+    # pull_policy: always
+    profiles: ["test"]
+
+secrets:
+  build_config:
+    file: $HOME/.m2/settings.xml # Path to your local settings.xml
+  dotnet_build_config:
+    file: $HOME/.nuget/NuGet/NuGet.Config # Path to your local settings.xml
+  rust_build_config:
+    file: $HOME/.cargo/config.toml # Path to your local settings.xml
+

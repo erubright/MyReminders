@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:experimental
+ARG BUILD_REGISTRY
+ARG DOCKER_REGISTRY
+ARG BUILDER_VERSION
+ARG DOCKER_VERSION
+ARG APP
+ARG APPLICATION_USER=app_user
+
+FROM --platform=${BUILDPLATFORM} ${BUILD_REGISTRY}/dotnet-builder:${BUILDER_VERSION} AS builder
+
+FROM ${BUILD_REGISTRY}/docker-image:${DOCKER_VERSION} AS app
+ARG APP
+ARG APPLICATION_USER
+COPY --from=builder --chown=$APPLICATION_USER:$APPLICATION_USER /opt/app/out/ /app/
+ENV DOTNET_OPTS=""
+ENV APP_DLL=${APP}.dll
+CMD ["sh", "-c", "exec dotnet $DOTNET_OPTS /app/$APP_DLL"]

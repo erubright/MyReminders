@@ -4,7 +4,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace MyRemindersDb.Actuator;
 
-public class ContactsTableHealthCheck(ScaffoldedContext db) : IHealthCheck
+public class RemindersTableHealthCheck(ScaffoldedContext db) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,

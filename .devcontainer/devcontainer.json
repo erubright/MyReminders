@@ -21,9 +21,9 @@
   },
 
   // Matches the "http" profile in Properties/launchSettings.json.
-  "forwardPorts": [5183],
+  "forwardPorts": [5249],
   "portsAttributes": {
-    "5183": { "label": "MyRemindersDb (http)" }
+    "5249": { "label": "MyRemindersDb (http)" }
   },
 
   "runArgs": ["--network=MyReminders"],

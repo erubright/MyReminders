@@ -20,9 +20,7 @@ public static class ActuatorExtensions
     {
         services.AddHealthChecks()
             .AddDbContextCheck<ScaffoldedContext>(name: "reminders-db", tags: ["ready"])
-            .AddCheck<ContactsTableHealthCheck>("reminders-table", tags: ["ready"]);
-
-        services.AddHealthChecks();
+            .AddCheck<RemindersTableHealthCheck>("reminders-table", tags: ["ready"]);
         return services;
     }
 

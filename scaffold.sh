@@ -1,1 +1,1 @@
-dotnet ef dbcontext scaffold "<conn>" Npgsql.EntityFrameworkCore.PostgreSQL --project MyRemindersDb --table reminders --output-dir Scaffolded --context ScaffoldedContext --no-onconfiguring --force
+dotnet ef dbcontext scaffold "Host=host.docker.internal;Port=5432;Database=my_reminders;Username=remadmin;Password=remadmin" Npgsql.EntityFrameworkCore.PostgreSQL --project MyRemindersDb --table reminders --output-dir Scaffolded --context ScaffoldedContext --no-onconfiguring --force

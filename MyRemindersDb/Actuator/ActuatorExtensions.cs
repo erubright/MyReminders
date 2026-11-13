@@ -1,5 +1,5 @@
 using System.Reflection;
-// using MyRemindersDb.Scaffolded;
+using MyRemindersDb.Scaffolded;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -18,9 +18,9 @@ public static class ActuatorExtensions
 
     public static IServiceCollection AddActuator(this IServiceCollection services)
     {
-        // services.AddHealthChecks()
-        //     .AddDbContextCheck<ScaffoldedContext>(name: "contacts-db", tags: ["ready"])
-        //     .AddCheck<ContactsTableHealthCheck>("contacts-table", tags: ["ready"]);
+        services.AddHealthChecks()
+            .AddDbContextCheck<ScaffoldedContext>(name: "reminders-db", tags: ["ready"])
+            .AddCheck<ContactsTableHealthCheck>("reminders-table", tags: ["ready"]);
 
         services.AddHealthChecks();
         return services;

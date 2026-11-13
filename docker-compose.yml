@@ -5,6 +5,7 @@ networks:
 
 volumes:
   postgres_data:
+  nats_data:
 
 services:
   fluent-bit:
@@ -35,15 +36,32 @@ services:
       start_period: 120s
     profiles: ["deps"]
 
+  nats:
+    image: nats:latest
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats_data:/data
+    profiles: ["deps"]
+
   wait_for_dependents:
     image: ${BUILD_REGISTRY}/waiter:latest
     environment:
-      - WAIT_HOSTS=fluent-bit:24224,postgres:5432
+      - WAIT_HOSTS=fluent-bit:24224,postgres:5432,nats:4222
       - WAIT_SLEEP_INTERVAL=${WAIT_SLEEP_INTERVAL:-2}
       - WAIT_TIMEOUT=${WAIT_TIMEOUT:-120}
     depends_on:
       - postgres
+      - nats
     profiles: ["deps"]
+
+  nats-box:
+    image: natsio/nats-box:latest
+    environment:
+      - NATS_URL=nats://nats:4222
+    profiles: ["tools"]
 
   integration-tests:
     image: ${DOCKER_REGISTRY}/${TEST_APP}:${BUILD_VERSION}

@@ -11,7 +11,7 @@ builder.Services.AddDbContext<ScaffoldedContext>(options => options.UseNpgsql(co
 builder.Services.AddValidation();
 builder.Services.AddActuator();
 builder.Services.AddOpenApi();
-
+builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 // Configure the HTTP request pipeline.

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MyRemindersDb.Actuator;
 using MyRemindersDb.Scaffolded;
 using MyRemindersDb.Endpoints;
+using MyRemindersDb.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("RemindersDb")
@@ -12,6 +13,7 @@ builder.Services.AddValidation();
 builder.Services.AddActuator();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+builder.Services.AddScoped<IReminderService, ReminderService>();
 
 var app = builder.Build();
 // Configure the HTTP request pipeline.

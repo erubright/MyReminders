@@ -31,6 +31,14 @@ services:
         fluentd-address: "localhost:24224"
         tag: "docker.{{.Name}}"
 
+  remind:
+    image: ${DOCKER_REGISTRY}/remind:${BUILD_VERSION}
+    entrypoint: ["/sbin/tini", "--", "/app/remind"]
+    command: ["--help"]
+    environment:
+      - NATS_URL=nats://nats:4222
+    profiles: ["tools"]
+
   waiter:
     image: ${BUILD_REGISTRY}/waiter:latest
     environment:

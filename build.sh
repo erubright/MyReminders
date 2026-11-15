@@ -51,7 +51,8 @@ load_env() {
 }
 
 parse_options() {
-  BUILD_CONFIG=~/.m2/settings.xml
+  BUILD_CONFIG=~/.cargo/config.toml
+  #BUILD_CONFIG=~/.m2/settings.xml
   DOTNET_BUILD_CONFIG=~/.nuget/NuGet/NuGet.Config
   OUTPUT_OPTIONS=--load
   VERBOSE=0
@@ -125,11 +126,13 @@ setup_builder() {
 
 do_buildx_build() {
   local deployable="$1"
+  local deployable_lower
+  deployable_lower=$(printf '%s' "$deployable" | awk '{print tolower($0)}')
   local target="$2"
   log_info "===== Build $deployable: $target ====="
   run_verbose docker buildx build \
     --builder "${BUILDX_NAME}" \
-    --tag "${DOCKER_REGISTRY}/${deployable}:${BUILD_VERSION}" \
+    --tag "${DOCKER_REGISTRY}/${deployable_lower}:${BUILD_VERSION}" \
     --target="${target}" \
     --pull \
     --secret "id=build_config,src=${BUILD_CONFIG}" \

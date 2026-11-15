@@ -28,7 +28,7 @@ struct Cli {
     #[arg(long, default_value_t = 5, global = true)]
     timeout: u64,
 
-    /// Print JSON instead of a table
+    /// Print JSON instead of a table output
     #[arg(long, global = true)]
     json: bool,
 

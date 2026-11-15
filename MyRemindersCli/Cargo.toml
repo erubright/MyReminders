@@ -1,7 +1,7 @@
 [package]
 name = "my-reminders-cli"
-version = "0.1.0"
-edition = "2024"
+edition.workspace = true
+version.workspace = true
 description = "Command-line client for MyReminders over NATS"
 rust-version = "1.89"
 
@@ -10,12 +10,12 @@ name = "remind"
 path = "src/main.rs"
 
 [dependencies]
-anyhow = "1.0.104"
-async-nats = "0.52.0"
-chrono = { version = "0.4.45", features = ["serde"] }
-clap = { version = "4.6.7", features = ["derive", "env"] }
-futures = "0.3.34"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+anyhow = { workspace = true }
+async-nats = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true }
+futures = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }

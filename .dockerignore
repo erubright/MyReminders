@@ -12,3 +12,4 @@ docs/
 *.sh
 .env
 Dockerfile
+**/target/

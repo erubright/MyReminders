@@ -6,7 +6,9 @@ use async_nats::{ConnectOptions, Message, RequestErrorKind};
 use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
 
-use crate::models::{IdMessage, Reminder, ReminderQuery, ValidationErrors};
+use crate::models::{
+    IdMessage, Reminder, ReminderQuery, ReminderRequest, UpdateReminderMessage, ValidationErrors,
+};
 
 const SUBJECT_PREFIX: &str = "reminders.svc";
 const SERVICE_ERROR: &str = "Nats-Service-Error";
@@ -74,11 +76,40 @@ impl RemindersClient {
         let reply = self.request("get", &IdMessage { id }).await?;
         decode(&reply)
     }
-    
+
     /// Success is and empty reply
     pub async fn delete(&self, id: i64) -> Result<(), ClientError> {
         self.request("delete", &IdMessage { id }).await?;
         Ok(())
+    }
+
+    pub async fn create(&self, request: &ReminderRequest) -> Result<Reminder, ClientError> {
+        let reply = self.request("create", request).await?;
+        decode(&reply)
+    }
+
+    pub async fn update(
+        &self,
+        id: i64,
+        reminder: ReminderRequest,
+    ) -> Result<Reminder, ClientError> {
+        let reply = self
+            .request("update", &UpdateReminderMessage { id, reminder })
+            .await?;
+        decode(&reply)
+    }
+
+    /// Read-modify-write: fetches the reminder, lets `change` edit a copy of it,
+    /// and sends the whole thing back (update replaces every field).
+    pub async fn modify(
+        &self,
+        id: i64,
+        change: impl FnOnce(&mut ReminderRequest),
+    ) -> Result<Reminder, ClientError> {
+        let current = self.get(id).await?;
+        let mut request = ReminderRequest::from(&current);
+        change(&mut request);
+        self.update(id, request).await
     }
 
     /// Sends `body` as JSON to `reminders.svc.<endpoint>` and returns the reply,

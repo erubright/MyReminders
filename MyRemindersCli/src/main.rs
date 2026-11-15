@@ -1,14 +1,15 @@
 mod client;
 mod models;
 
+use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::Result;
 use chrono::{DateTime, Local, Utc};
-use clap::{Args, Parser, Subcommand};
+use clap::{ArgGroup, Args, Parser, Subcommand};
 
-use client::RemindersClient;
-use models::{Reminder, ReminderQuery};
+use client::{ClientError, RemindersClient};
+use models::{Reminder, ReminderQuery, ReminderRequest};
 
 #[derive(Debug, Parser)]
 #[command(name = "remind", version, about)]
@@ -36,19 +37,31 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Create a reminder
+    Add(AddArgs),
+
     /// List reminders, soonest due first
     List(ListArgs),
 
     /// Show one reminder in detail
-    Get{
+    Get {
         /// Reminder id
-        id: i64
+        id: i64,
     },
 
     /// Delete a reminder
-    Delete{
+    Delete {
         /// Reminder id
-        id: i64
+        id: i64,
+    },
+
+    /// Change fields of a reminder; anything not given stays as it is
+    Update(UpdateArgs),
+
+    /// Mark a reminder as completed
+    Done {
+        /// Reminder id
+        id: i64,
     },
 }
 
@@ -101,9 +114,110 @@ impl From<ListArgs> for ReminderQuery {
     }
 }
 
+#[derive(Debug, Args)]
+struct AddArgs {
+    /// What to be reminded about
+    title: String,
+
+    /// Longer notes
+    #[arg(short, long)]
+    description: Option<String>,
+
+    /// When it is due (RFC 3339, e.g. 2026-12-01T09:00:00Z)
+    #[arg(long)]
+    due: Option<DateTime<Utc>>,
+}
+
+impl From<AddArgs> for ReminderRequest {
+    fn from(args: AddArgs) -> Self {
+        ReminderRequest {
+            title: args.title,
+            description: args.description,
+            due_at: args.due,
+            completed: false,
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+#[command(group(
+    ArgGroup::new("changes")
+        .required(true)
+        .multiple(true)
+        .args(["title", "description", "clear_description", "due", "clear_due", "done", "open"])
+))]
+struct UpdateArgs {
+    /// Reminder id
+    id: i64,
+
+    /// New title
+    #[arg(long)]
+    title: Option<String>,
+
+    /// New description
+    #[arg(short, long, conflicts_with = "clear_description")]
+    description: Option<String>,
+
+    /// Remove the description
+    #[arg(long)]
+    clear_description: bool,
+
+    /// New due time (RFC 3339, e.g. 2026-12-01T09:00:00Z)
+    #[arg(long, conflicts_with = "clear_due")]
+    due: Option<DateTime<Utc>>,
+
+    /// Remove the due time
+    #[arg(long)]
+    clear_due: bool,
+
+    /// Mark as completed
+    #[arg(long, conflicts_with = "open")]
+    done: bool,
+
+    /// Mark as not completed
+    #[arg(long)]
+    open: bool,
+}
+
+impl UpdateArgs {
+    /// Applies only the changes the user asked for.
+    fn apply(self, request: &mut ReminderRequest) {
+        if let Some(title) = self.title {
+            request.title = title;
+        }
+
+        if self.clear_description {
+            request.description = None;
+        } else if self.description.is_some() {
+            request.description = self.description;
+        }
+
+        if self.clear_due {
+            request.due_at = None;
+        } else if self.due.is_some() {
+            request.due_at = self.due;
+        }
+
+        if self.done {
+            request.completed = true;
+        } else if self.open {
+            request.completed = false;
+        }
+    }
+}
+
 #[tokio::main]
-async fn main() -> Result<()> {
-    let cli = Cli::parse();
+async fn main() -> ExitCode {
+    match run(Cli::parse()).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            report(&err);
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run(cli: Cli) -> Result<()> {
     let client = RemindersClient::connect(&cli.server, Duration::from_secs(cli.timeout)).await?;
 
     match cli.command {
@@ -119,9 +233,49 @@ async fn main() -> Result<()> {
             client.delete(id).await?;
             println!("Deleted reminder {id}.");
         }
+        Command::Add(args) => {
+            let reminder = client.create(&args.into()).await?;
+            if cli.json {
+                print_reminder(&reminder, true)?;
+            } else {
+                println!("Created reminder {}.", reminder.id);
+            }
+        }
+        Command::Update(args) => {
+            let id = args.id;
+            let reminder = client.modify(id, |request| args.apply(request)).await?;
+            print_reminder(&reminder, cli.json)?;
+        }
+        Command::Done { id } => {
+            let reminder = client
+                .modify(id, |request| request.completed = true)
+                .await?;
+            if cli.json {
+                print_reminder(&reminder, true)?;
+            } else {
+                println!("Completed reminder {id}: {}", reminder.title);
+            }
+        }
     }
 
     Ok(())
+}
+
+/// Prints the error chain, plus any per-field validation errors from the service.
+fn report(err: &anyhow::Error) {
+    eprintln!("Error: {err:?}");
+
+    if let Some(ClientError::Service {
+        errors: Some(errors),
+        ..
+    }) = err.downcast_ref::<ClientError>()
+    {
+        for (field, messages) in errors {
+            for message in messages {
+                eprintln!("  {field}: {message}");
+            }
+        }
+    }
 }
 
 fn print_reminders(reminders: &[Reminder], json: bool) -> Result<()> {
@@ -168,5 +322,7 @@ fn format_due(due: Option<DateTime<Utc>>) -> String {
 }
 
 fn format_local(time: DateTime<Utc>) -> String {
-    time.with_timezone(&Local).format("%Y-%m-%d %H:%M").to_string()
+    time.with_timezone(&Local)
+        .format("%Y-%m-%d %H:%M")
+        .to_string()
 }

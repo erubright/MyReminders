@@ -3,14 +3,16 @@
 use std::time::Duration;
 
 use async_nats::{ConnectOptions, Message, RequestErrorKind};
+use futures::{Stream, StreamExt};
 use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
 
 use crate::models::{
-    IdMessage, Reminder, ReminderQuery, ReminderRequest, UpdateReminderMessage, ValidationErrors,
+    IdMessage, Reminder, ReminderDeletedEvent, ReminderEvent, ReminderQuery, ReminderRequest, UpdateReminderMessage, ValidationErrors,
 };
 
 const SUBJECT_PREFIX: &str = "reminders.svc";
+const EVENTS_PREFIX: &str = "reminders.events";
 const SERVICE_ERROR: &str = "Nats-Service-Error";
 const SERVICE_ERROR_CODE: &str = "Nats-Service-Error-Code";
 
@@ -43,7 +45,13 @@ pub enum ClientError {
     #[error("could not encode the request")]
     Encode(#[source] serde_json::Error),
 
-    #[error("unexpected reply from the reminders service")]
+    #[error("cannot subscribe to reminder events")]
+    Subscribe(#[source] async_nats::SubscribeError),
+
+    #[error("unknown event subject '{0}'")]
+    UnknownEvent(String),
+
+    #[error("could not decode a message from the reminders service")]
     Decode(#[source] serde_json::Error),
 }
 
@@ -112,6 +120,19 @@ impl RemindersClient {
         self.update(id, request).await
     }
 
+    /// Subscribes to `reminders.events.>`; the stream yields one item per change, forever.
+    pub async fn watch(
+        &self,
+    ) -> Result<impl Stream<Item = Result<ReminderEvent, ClientError>>, ClientError> {
+        let subscriber = self
+            .nats
+            .subscribe(format!("{EVENTS_PREFIX}.>"))
+            .await
+            .map_err(ClientError::Subscribe)?;
+
+        Ok(subscriber.map(|msg| parse_event(&msg)))
+    }
+
     /// Sends `body` as JSON to `reminders.svc.<endpoint>` and returns the reply,
     /// or the service error carried in its headers.
     async fn request<B: Serialize>(
@@ -159,14 +180,37 @@ fn decode<T: DeserializeOwned>(reply: &Message) -> Result<T, ClientError> {
     serde_json::from_slice(&reply.payload).map_err(ClientError::Decode)
 }
 
+/// The last subject token says what happened; the payload depends on it.
+fn parse_event(msg: &Message) -> Result<ReminderEvent, ClientError> {
+    let kind = msg
+        .subject
+        .as_str()
+        .strip_prefix(EVENTS_PREFIX)
+        .and_then(|rest| rest.strip_prefix('.'));
+
+    match kind {
+        Some("created") => Ok(ReminderEvent::Created(decode(msg)?)),
+        Some("updated") => Ok(ReminderEvent::Updated(decode(msg)?)),
+        Some("deleted") => {
+            let deleted: ReminderDeletedEvent = decode(msg)?;
+            Ok(ReminderEvent::Deleted { id: deleted.id })
+        }
+        _ => Err(ClientError::UnknownEvent(msg.subject.to_string())),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use async_nats::HeaderMap;
 
     fn reply(headers: Option<HeaderMap>, body: &str) -> Message {
+        message("_INBOX.test", headers, body)
+    }
+
+    fn message(subject: &str, headers: Option<HeaderMap>, body: &str) -> Message {
         Message {
-            subject: "_INBOX.test".into(),
+            subject: subject.into(),
             reply: None,
             payload: body.to_owned().into(),
             headers,
@@ -223,5 +267,36 @@ mod tests {
             panic!("expected 400 with errors, got {err:?}");
         };
         assert_eq!(errors["Title"], vec!["The Title field is required."]);
+    }
+
+    #[test]
+    fn parses_created_event() {
+        let body = r#"{"id":3,"title":"Buy milk","description":null,"dueAt":null,"completed":false,"createdAt":"2026-11-15T21:48:17Z","updatedAt":"2026-11-15T21:48:17Z"}"#;
+
+        let event = parse_event(&message("reminders.events.created", None, body)).unwrap();
+
+        let ReminderEvent::Created(reminder) = event else {
+            panic!("expected Created, got {event:?}");
+        };
+        assert_eq!(reminder.id, 3);
+        assert_eq!(reminder.title, "Buy milk");
+    }
+
+    #[test]
+    fn parses_deleted_event() {
+        let event = parse_event(&message("reminders.events.deleted", None, r#"{"id":3}"#)).unwrap();
+        assert_eq!(event, ReminderEvent::Deleted { id: 3 });
+    }
+
+    #[test]
+    fn unknown_event_subject_is_an_error() {
+        let err = parse_event(&message("reminders.events.archived", None, "{}")).unwrap_err();
+        assert!(matches!(err, ClientError::UnknownEvent(subject) if subject == "reminders.events.archived"));
+    }
+
+    #[test]
+    fn bad_event_payload_is_a_decode_error() {
+        let err = parse_event(&message("reminders.events.updated", None, "not json")).unwrap_err();
+        assert!(matches!(err, ClientError::Decode(_)));
     }
 }

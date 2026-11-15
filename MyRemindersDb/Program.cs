@@ -4,6 +4,7 @@ using MyRemindersDb.Scaffolded;
 using MyRemindersDb.Endpoints;
 using MyRemindersDb.Services;
 using MyRemindersDb.Nats;
+using MyRemindersDb.Events;
 using NATS.Extensions.Microsoft.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,7 +18,11 @@ builder.Services.AddValidation();
 builder.Services.AddActuator();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
-builder.Services.AddScoped<IReminderService, ReminderService>();
+builder.Services.AddSingleton<IReminderEventPublisher, NatsReminderEventPublisher>();
+builder.Services.AddScoped<ReminderService>();
+builder.Services.AddScoped<IReminderService>(sp => new EventPublishingReminderService(
+    sp.GetRequiredService<ReminderService>(),
+    sp.GetRequiredService<IReminderEventPublisher>()));
 
 builder.Services.AddNatsClient(nats => nats.ConfigureOptions(opts => opts.Configure(o =>
     o.Opts = o.Opts with { Url = natsUrl, Name = "MyRemindersDb", SerializerRegistry = new WebJsonRegistry() })));

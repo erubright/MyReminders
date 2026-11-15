@@ -7,9 +7,10 @@ use std::time::Duration;
 use anyhow::Result;
 use chrono::{DateTime, Local, Utc};
 use clap::{ArgGroup, Args, Parser, Subcommand};
+use futures::StreamExt;
 
 use client::{ClientError, RemindersClient};
-use models::{Reminder, ReminderQuery, ReminderRequest};
+use models::{Reminder, ReminderEvent, ReminderQuery, ReminderRequest};
 
 #[derive(Debug, Parser)]
 #[command(name = "remind", version, about)]
@@ -63,6 +64,9 @@ enum Command {
         /// Reminder id
         id: i64,
     },
+
+    /// Print reminder changes as they happen (Ctrl+C to stop)
+    Watch,
 }
 
 #[derive(Debug, Args)]
@@ -256,6 +260,16 @@ async fn run(cli: Cli) -> Result<()> {
                 println!("Completed reminder {id}: {}", reminder.title);
             }
         }
+        Command::Watch => {
+            let mut events = client.watch().await?;
+            eprintln!("Watching for reminder changes (Ctrl+C to stop)...");
+            while let Some(event) = events.next().await {
+                match event {
+                    Ok(event) => print_event(&event, cli.json)?,
+                    Err(err) => eprintln!("Skipping event: {err}."),
+                }
+            }
+        }
     }
 
     Ok(())
@@ -315,6 +329,34 @@ fn print_reminder(r: &Reminder, json: bool) -> Result<()> {
     println!("Created:     {}", format_local(r.created_at));
     println!("Updated:     {}", format_local(r.updated_at));
     Ok(())
+}
+
+fn print_event(event: &ReminderEvent, json: bool) -> Result<()> {
+    if json {
+        // One compact object per line (NDJSON), so it can be piped to jq.
+        println!("{}", serde_json::to_string(event)?);
+        return Ok(());
+    }
+
+    let now = Local::now().format("%H:%M:%S");
+    match event {
+        ReminderEvent::Created(r) => println!("{now}  created  {}", describe(r)),
+        ReminderEvent::Updated(r) => println!("{now}  updated  {}", describe(r)),
+        ReminderEvent::Deleted { id } => println!("{now}  deleted  #{id}"),
+    }
+    Ok(())
+}
+
+/// `#7 Dentist [done] (due 2026-11-20 09:30)`
+fn describe(r: &Reminder) -> String {
+    let mut text = format!("#{} {}", r.id, r.title);
+    if r.completed {
+        text.push_str(" [done]");
+    }
+    if let Some(due) = r.due_at {
+        text.push_str(&format!(" (due {})", format_local(due)));
+    }
+    text
 }
 
 fn format_due(due: Option<DateTime<Utc>>) -> String {

@@ -71,6 +71,23 @@ pub struct UpdateReminderMessage {
 /// Errors when validating ReminderRequest for the MyRemindersDb service (mirrors the .NET `error dictionary in TryValidate`).
 pub type ValidationErrors = HashMap<String, Vec<String>>;
 
+/// Payload of `reminders.events.deleted` (mirrors the .NET `ReminderDeletedEvent`).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderDeletedEvent {
+    pub id: i64,
+}
+
+/// A change announced by MyRemindersDb on `reminders.events.*`.
+/// Serializes as one flat JSON object tagged with `"event"`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "event", rename_all = "lowercase")]
+pub enum ReminderEvent {
+    Created(Reminder),
+    Updated(Reminder),
+    Deleted { id: i64 },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,5 +221,22 @@ mod tests {
 
         assert_eq!(errors["Title"].len(), 2);
         assert_eq!(errors[""], vec!["Object-level error"]);
+    }
+    #[test]
+    fn deleted_event_deserializes_from_service_json() {
+        let event: ReminderDeletedEvent = serde_json::from_str(r#"{"id":3}"#).unwrap();
+        assert_eq!(event, ReminderDeletedEvent { id: 3 });
+    }
+
+    #[test]
+    fn reminder_event_serializes_flat_with_event_tag() {
+        let reminder: Reminder = serde_json::from_str(REMINDER_JSON).unwrap();
+
+        let created = serde_json::to_value(ReminderEvent::Created(reminder)).unwrap();
+        assert_eq!(created["event"], "created");
+        assert_eq!(created["id"], 1);
+
+        let deleted = serde_json::to_string(&ReminderEvent::Deleted { id: 3 }).unwrap();
+        assert_eq!(deleted, r#"{"event":"deleted","id":3}"#);
     }
 }

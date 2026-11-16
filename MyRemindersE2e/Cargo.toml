@@ -14,3 +14,5 @@ my-reminders-cli = { path = "../MyRemindersCli" }
 anyhow = { workspace = true }
 reqwest = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
+serde = { workspace = true }
+thiserror = { workspace = true }

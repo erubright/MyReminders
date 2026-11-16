@@ -848,6 +848,8 @@ dependencies = [
  "anyhow",
  "my-reminders-cli",
  "reqwest",
+ "serde",
+ "thiserror",
  "tokio",
 ]
 

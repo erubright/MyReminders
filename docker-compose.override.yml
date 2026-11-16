@@ -24,7 +24,6 @@ services:
       - Info__App__Version=1.0.0
     ports:
       - "8085:8080"
-    pull_policy: always
     logging:
       driver: "fluentd"
       options:
@@ -56,7 +55,6 @@ services:
       - Info__App__Version=1.0.0
     ports:
       - "8080:8080"
-    pull_policy: always
     depends_on:
       - MyRemindersDb
     logging:
@@ -81,7 +79,6 @@ services:
         BUILD_REGISTRY: ${BUILD_REGISTRY}
         APP: remind
         CACHE_COUNTER: ${CACHE_COUNTER}
-    pull_policy: always
     entrypoint: ["/sbin/tini", "--", "/app/remind"]
     command: ["--help"]
     environment:

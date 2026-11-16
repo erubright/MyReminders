@@ -3,6 +3,7 @@
 resolver = "3"
 members = [
     "MyRemindersCli",
+    "MyRemindersE2e",
 ]
 
 [workspace.package]
@@ -19,3 +20,4 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "query"] }

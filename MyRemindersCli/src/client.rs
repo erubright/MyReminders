@@ -8,7 +8,8 @@ use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
 
 use crate::models::{
-    IdMessage, Reminder, ReminderDeletedEvent, ReminderEvent, ReminderQuery, ReminderRequest, UpdateReminderMessage, ValidationErrors,
+    IdMessage, Reminder, ReminderDeletedEvent, ReminderEvent, ReminderQuery, ReminderRequest,
+    UpdateReminderMessage, ValidationErrors,
 };
 
 const SUBJECT_PREFIX: &str = "reminders.svc";
@@ -291,7 +292,9 @@ mod tests {
     #[test]
     fn unknown_event_subject_is_an_error() {
         let err = parse_event(&message("reminders.events.archived", None, "{}")).unwrap_err();
-        assert!(matches!(err, ClientError::UnknownEvent(subject) if subject == "reminders.events.archived"));
+        assert!(
+            matches!(err, ClientError::UnknownEvent(subject) if subject == "reminders.events.archived")
+        );
     }
 
     #[test]

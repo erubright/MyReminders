@@ -1,5 +1,5 @@
-mod client;
-mod models;
+use my_reminders_cli::client::{ClientError, RemindersClient};
+use my_reminders_cli::models::{Reminder, ReminderEvent, ReminderQuery, ReminderRequest};
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -8,9 +8,6 @@ use anyhow::Result;
 use chrono::{DateTime, Local, Utc};
 use clap::{ArgGroup, Args, Parser, Subcommand};
 use futures::StreamExt;
-
-use client::{ClientError, RemindersClient};
-use models::{Reminder, ReminderEvent, ReminderQuery, ReminderRequest};
 
 #[derive(Debug, Parser)]
 #[command(name = "remind", version, about)]

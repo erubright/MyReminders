@@ -1,0 +1,16 @@
+[package]
+name = "my-reminders-e2e"
+edition.workspace = true
+version.workspace = true
+description = "End-to-end tests for MyReminders, driven through the web API and NATS"
+publish = false
+
+[[bin]]
+name = "myreminders-e2e"
+path = "src/main.rs"
+
+[dependencies]
+my-reminders-cli = { path = "../MyRemindersCli" }
+anyhow = { workspace = true }
+reqwest = { workspace = true }
+tokio = { workspace = true, features = ["time"] }

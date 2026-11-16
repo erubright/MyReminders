@@ -31,8 +31,57 @@ services:
         fluentd-address: "localhost:24224"
         tag: "docker.{{.Name}}"
 
+  MyRemindersApp:
+    image: ${DOCKER_REGISTRY}/myremindersapp:${BUILD_VERSION}
+    build:
+      context: .
+      dockerfile: Dockerfile_dotnet
+      target: app
+      secrets:
+        - source: dotnet_build_config   # the name in the top-level secrets: block
+          target: build_config          # the id the builder's RUN --mount uses
+      args:
+        BUILDER_VERSION: ${DOTNET_BUILDER_VERSION}
+        DOCKER_VERSION: ${DOTNET_DOCKER_VERSION}
+        DOCKER_REGISTRY: ${DOCKER_REGISTRY}
+        BUILD_REGISTRY: ${BUILD_REGISTRY}
+        APP: myremindersapp
+        CACHE_COUNTER: ${CACHE_COUNTER}
+        ROOT_PROJECT_FILE: MyRemindersApp/MyRemindersApp.csproj
+        TEST_PROJECT_FILE: MyRemindersApp.Tests/MyRemindersApp.Tests.csproj
+    container_name: myremindersapp
+    environment:
+      - TZ=America/Los_Angeles
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Info__App__Version=1.0.0
+    ports:
+      - "8080:8080"
+    pull_policy: always
+    depends_on:
+      - MyRemindersDb
+    logging:
+      driver: "fluentd"
+      options:
+        fluentd-address: "localhost:24224"
+        tag: "docker.{{.Name}}"
+
   remind:
     image: ${DOCKER_REGISTRY}/remind:${BUILD_VERSION}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+      secrets:
+        - source: rust_build_config     # the name in the top-level secrets: block
+          target: build_config          # the id the builder's RUN --mount uses
+      args:
+        BUILDER_VERSION: ${RUST_BUILDER_VERSION}
+        DOCKER_VERSION: ${RUST_DOCKER_VERSION}
+        DOCKER_REGISTRY: ${DOCKER_REGISTRY}
+        BUILD_REGISTRY: ${BUILD_REGISTRY}
+        APP: remind
+        CACHE_COUNTER: ${CACHE_COUNTER}
+    pull_policy: always
     entrypoint: ["/sbin/tini", "--", "/app/remind"]
     command: ["--help"]
     environment:

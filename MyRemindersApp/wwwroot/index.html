@@ -4,9 +4,67 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My Reminders</title>
+  <link rel="stylesheet" href="site.css">
+  <script type="module" src="app.js"></script>
 </head>
 <body>
-  <h1>My Reminders</h1>
-  <p>Coming soon.</p>
+  <main>
+    <header>
+      <h1>My Reminders</h1>
+      <button id="refresh" type="button">Refresh</button>
+    </header>
+
+    <form id="add-form" class="reminder-form">
+      <label>Title <input name="title" autocomplete="off"></label>
+      <label>Description <input name="description" autocomplete="off"></label>
+      <label>Due <input name="dueAt" type="datetime-local"></label>
+      <button type="submit">Add</button>
+      <p class="errors" role="alert"></p>
+    </form>
+
+    <p id="status" role="status"></p>
+
+    <table id="reminders">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Due</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </main>
+
+  <template id="reminder-row">
+    <tr>
+      <td>
+        <div class="title"></div>
+        <div class="description"></div>
+      </td>
+      <td class="due"></td>
+      <td class="actions">
+        <button type="button" data-action="toggle"></button>
+        <button type="button" data-action="edit">Edit</button>
+        <button type="button" data-action="delete">Delete</button>
+      </td>
+    </tr>
+  </template>
+
+  <dialog id="edit-dialog">
+    <form id="edit-form" class="reminder-form">
+      <h2>Edit reminder</h2>
+      <input type="hidden" name="id">
+      <label>Title <input name="title" autocomplete="off"></label>
+      <label>Description <input name="description" autocomplete="off"></label>
+      <label>Due <input name="dueAt" type="datetime-local"></label>
+      <label class="checkbox"><input name="completed" type="checkbox"> Completed</label>
+      <p class="errors" role="alert"></p>
+      <div class="buttons">
+        <button type="button" id="edit-cancel">Cancel</button>
+        <button type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

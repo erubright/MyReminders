@@ -1,0 +1,125 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1f2328;
+  background: #f6f8fa;
+}
+
+main {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+th, td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #d0d7de;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  font-size: 0.85rem;
+  color: #59636e;
+}
+
+.description {
+  font-size: 0.85rem;
+  color: #59636e;
+}
+
+tr.completed .title {
+  text-decoration: line-through;
+  color: #59636e;
+}
+
+tr.overdue .due {
+  color: #cf222e;
+  font-weight: 600;
+}
+/* ----- Forms ----- */
+
+.reminder-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.reminder-form label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  color: #59636e;
+}
+
+.reminder-form label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.reminder-form input:not([type="checkbox"]) {
+  font: inherit;
+  padding: 0.3rem 0.4rem;
+}
+
+.errors {
+  flex-basis: 100%;
+  margin: 0;
+  color: #cf222e;
+  white-space: pre-line;
+}
+
+.errors:empty {
+  display: none;
+}
+
+/* ----- Row buttons ----- */
+
+.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* ----- Edit dialog ----- */
+
+dialog {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 1.25rem;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.3);
+}
+
+dialog h2 {
+  flex-basis: 100%;
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+dialog .reminder-form {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+}
+
+dialog .buttons {
+  display: flex;
+  justify-content: end;
+  gap: 0.5rem;
+}

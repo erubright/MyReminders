@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="MyRemindersApp.Tests/MyRemindersApp.Tests.csproj" />
+  <Project Path="MyRemindersApp/MyRemindersApp.csproj" />
   <Project Path="MyRemindersDb.Tests/MyRemindersDb.Tests.csproj" />
   <Project Path="MyRemindersDb/MyRemindersDb.csproj" />
 </Solution>

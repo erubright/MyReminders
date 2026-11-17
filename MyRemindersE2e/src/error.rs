@@ -1,3 +1,4 @@
+use my_reminders_cli::client::ClientError;
 use my_reminders_cli::models::ValidationErrors;
 use reqwest::StatusCode;
 use thiserror::Error;
@@ -16,4 +17,21 @@ pub enum ApiError {
 
     #[error("HTTP request failed")]
     Http(#[from] reqwest::Error),
+
+    #[error(transparent)]
+    Nats(ClientError),
+}
+/// NATS service errors carry an HTTP-like code; map them onto the same outcomes as REST.
+impl From<ClientError> for ApiError {
+    fn from(err: ClientError) -> Self {
+        match err {
+            ClientError::Service { code: 404, .. } => ApiError::NotFound,
+            ClientError::Service {
+                code: 400,
+                errors: Some(errors),
+                ..
+            } => ApiError::Validation(errors),
+            other => ApiError::Nats(other),
+        }
+    }
 }

@@ -1,5 +1,6 @@
 mod api;
 mod error;
+mod nats;
 mod rest;
 mod scenario;
 
@@ -7,6 +8,7 @@ use anyhow::{Result, bail};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+use crate::nats::NatsApi;
 use crate::rest::RestClient;
 
 /// Where the system under test lives; overridable so the same binary runs on the Mac or in compose.
@@ -50,8 +52,12 @@ async fn run(config: &Config) -> Result<()> {
 
     wait_until_ready(&http, &config.app_url, Duration::from_secs(60)).await?;
     println!("ok    {} is ready", config.app_url);
+    //  Run the scenario lifecycle with REST implementation
     scenario::run(&RestClient::new(http, &config.app_url), "rest").await?;
-    println!("todo  NATS at {}", config.nats_url);
+    let nats = NatsApi::connect(&config.nats_url).await?;
+    println!("ok    connected to {}", config.nats_url);
+    //  Run the scenario lifecycle with NATS implementation
+    scenario::run(&nats, "nats").await?;
     Ok(())
 }
 

@@ -1,3 +1,4 @@
+use crate::api::RemindersApi;
 use my_reminders_cli::models::{Reminder, ReminderQuery, ReminderRequest, ValidationErrors};
 use reqwest::{Response, StatusCode};
 use serde::Deserialize;
@@ -9,6 +10,7 @@ pub struct RestClient {
     http: reqwest::Client,
     base_url: String,
 }
+
 impl RestClient {
     pub fn new(http: reqwest::Client, app_url: &str) -> Self {
         Self {
@@ -16,35 +18,36 @@ impl RestClient {
             base_url: format!("{}/api/reminders", app_url.trim_end_matches('/')),
         }
     }
+    fn url(&self, id: i64) -> String {
+        format!("{}/{id}", self.base_url)
+    }
+}
 
-    pub async fn list(&self, query: &ReminderQuery) -> Result<Vec<Reminder>, ApiError> {
+impl RemindersApi for RestClient {
+    async fn list(&self, query: &ReminderQuery) -> Result<Vec<Reminder>, ApiError> {
         let response = self.http.get(&self.base_url).query(query).send().await?;
         read(response).await
     }
 
-    pub async fn get(&self, id: i64) -> Result<Reminder, ApiError> {
+    async fn get(&self, id: i64) -> Result<Reminder, ApiError> {
         let response = self.http.get(self.url(id)).send().await?;
         read(response).await
     }
 
-    pub async fn create(&self, request: &ReminderRequest) -> Result<Reminder, ApiError> {
+    async fn create(&self, request: &ReminderRequest) -> Result<Reminder, ApiError> {
         let response = self.http.post(&self.base_url).json(request).send().await?;
         read(response).await
     }
 
-    pub async fn update(&self, id: i64, request: &ReminderRequest) -> Result<Reminder, ApiError> {
+    async fn update(&self, id: i64, request: &ReminderRequest) -> Result<Reminder, ApiError> {
         let response = self.http.put(self.url(id)).json(request).send().await?;
         read(response).await
     }
 
-    pub async fn delete(&self, id: i64) -> Result<(), ApiError> {
+    async fn delete(&self, id: i64) -> Result<(), ApiError> {
         let response = self.http.delete(self.url(id)).send().await?;
         check(response).await?;
         Ok(())
-    }
-
-    fn url(&self, id: i64) -> String {
-        format!("{}/{id}", self.base_url)
     }
 }
 

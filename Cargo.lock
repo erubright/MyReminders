@@ -846,6 +846,7 @@ name = "my-reminders-e2e"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "chrono",
  "my-reminders-cli",
  "reqwest",
  "serde",

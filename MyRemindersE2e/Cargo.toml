@@ -16,3 +16,4 @@ reqwest = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
 serde = { workspace = true }
 thiserror = { workspace = true }
+chrono = { workspace = true }

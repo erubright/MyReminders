@@ -20,6 +20,7 @@ public partial class ScaffoldedContext
     private void StampUpdatedAt()
     {
         var now = DateTime.UtcNow;
+        now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         foreach (var entry in ChangeTracker.Entries<Reminder>()
                     .Where(e => e.State == EntityState.Modified))
         {

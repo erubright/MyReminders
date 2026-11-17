@@ -65,24 +65,9 @@ services:
 
   integration-tests:
     image: ${DOCKER_REGISTRY}/${TEST_APP}:${BUILD_VERSION}
-    # build:
-    #   context: .
-    #   dockerfile: Dockerfile
-    #   target: app
-    #   secrets:
-    #     - build_config
-    #   args:
-    #     BUILDER_VERSION: ${BUILDER_VERSION}
-    #     DOCKER_VERSION: ${DOCKER_VERSION}
-    #     DOCKER_REGISTRY: ${DOCKER_REGISTRY}
-    #     APP: ${TEST_APP}
-    #     CACHE_COUNTER: ${CACHE_COUNTER}
-    # environment:
-    #   - spring.profiles.active=production,test,containerized
-    #   - spring.application.name=${TEST_APP}
-    #   - spring.config.import=configserver:${CONFSRV_URL}
-    #   - spring.cloud.config.uri=${CONFSRV_URL}
-    # pull_policy: always
+    command: ["--help"]
+    environment:
+      - NATS_URL=nats://nats:4222
     profiles: ["test"]
 
 secrets:

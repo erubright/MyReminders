@@ -94,8 +94,6 @@ services:
     profiles: ["waiter"]
 
   integration-tests:
+    entrypoint: ["/sbin/tini", "--", "/app/myreminders-e2e"]
     environment:
-      - spring.profiles.active=test,containerized
-#      - spring.profiles.active=test,remote
-      - JAVA_OPTS=-XX:+EnableDynamicAgentLoading
-#      - COMMAND_ARGS=--engine junit5 --config com.example.CitrusConfiguration --package com.example
+      - APP_URL=http://myremindersapp:8080

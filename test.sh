@@ -7,10 +7,8 @@ main() {
     parse_options "$@"
     export BUILD_VERSION
     log_debug "test: build version: $BUILD_VERSION"
-    docker compose --profile test up -d socat
     docker compose --profile test run --name integration-tests --rm --no-deps integration-tests \
         || die "test: docker compose run failed"
-    docker compose --profile test down socat
 }
 
 load_env() {

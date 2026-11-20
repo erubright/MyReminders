@@ -52,7 +52,6 @@ load_env() {
 
 parse_options() {
   BUILD_CONFIG=~/.cargo/config.toml
-  #BUILD_CONFIG=~/.m2/settings.xml
   DOTNET_BUILD_CONFIG=~/.nuget/NuGet/NuGet.Config
   OUTPUT_OPTIONS=--load
   VERBOSE=0
@@ -129,13 +128,15 @@ do_buildx_build() {
   local deployable_lower
   deployable_lower=$(printf '%s' "$deployable" | awk '{print tolower($0)}')
   local target="$2"
+  local secret_args=()
+    [ -f "$BUILD_CONFIG" ] && secret_args=(--secret "id=build_config,src=${BUILD_CONFIG}")
   log_info "===== Build $deployable: $target ====="
   run_verbose docker buildx build \
     --builder "${BUILDX_NAME}" \
     --tag "${DOCKER_REGISTRY}/${deployable_lower}:${BUILD_VERSION}" \
     --target="${target}" \
     --pull \
-    --secret "id=build_config,src=${BUILD_CONFIG}" \
+    "${secret_args[@]}" \
     --build-arg "BUILDER_VERSION=${RUST_BUILDER_VERSION}" \
     --build-arg "DOCKER_VERSION=${RUST_DOCKER_VERSION}" \
     --build-arg "DOCKER_REGISTRY=${DOCKER_REGISTRY}" \
@@ -152,6 +153,8 @@ do_buildx_build_dotnet() {
   local deployable_lower
   deployable_lower=$(printf '%s' "$deployable" | awk '{print tolower($0)}')
   local target="$2"
+  local secret_args=()
+    [ -f "$DOTNET_BUILD_CONFIG" ] && secret_args=(--secret "id=build_config,src=${DOTNET_BUILD_CONFIG}")
   log_info "===== Build dotnet $deployable: $target ====="
   run_verbose docker buildx build \
     --file ./Dockerfile_dotnet \
@@ -159,7 +162,7 @@ do_buildx_build_dotnet() {
     --tag "${DOCKER_REGISTRY}/${deployable_lower}:${BUILD_VERSION}" \
     --target="${target}" \
     --pull \
-    --secret "id=build_config,src=${DOTNET_BUILD_CONFIG}" \
+    "${secret_args[@]}" \
     --build-arg "BUILDER_VERSION=${DOTNET_BUILDER_VERSION}" \
     --build-arg "DOCKER_VERSION=${DOTNET_DOCKER_VERSION}" \
     --build-arg "DOCKER_REGISTRY=${DOCKER_REGISTRY}" \
@@ -234,7 +237,7 @@ print_usage() {
   echo "  -n --buildx_name: buildx builder name"
   echo "  -a --buildx_args: buildx optional arguments"
   echo "  -c --cache_counter: incrementing value on each invocation to invalidate docker build cache"
-  echo "  -bc --build_config: path to build system config: i.e. ~/.m2/settings.xml (default)"
+  echo "  -bc --build_config: path to build system config: i.e. ~/.cargo/config.toml (default)"
   echo "  -bv --build_version: version/tag for images"
   echo "  -h --help: help"
   echo "  -v --verbose: enable verbose logging (multiple times for more detail)"

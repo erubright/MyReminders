@@ -71,8 +71,6 @@ services:
     profiles: ["test"]
 
 secrets:
-  build_config:
-    file: $HOME/.m2/settings.xml # Path to your local settings.xml
   dotnet_build_config:
     file: $HOME/.nuget/NuGet/NuGet.Config # Path to your local settings.xml
   rust_build_config:

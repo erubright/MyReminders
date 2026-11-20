@@ -41,6 +41,9 @@ container logs into `./logs`.
 
 Docker.
 
+Images are pulled from Docker Hub, which works without an account. If a build fails with
+a pull rate limit error, `docker login` with a free account raises the limit.
+
 ## Build and test
 
 ```bash

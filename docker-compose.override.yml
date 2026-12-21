@@ -63,28 +63,6 @@ services:
         fluentd-address: "localhost:24224"
         tag: "docker.{{.Name}}"
 
-  remind:
-    image: ${DOCKER_REGISTRY}/remind:${BUILD_VERSION}
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: app
-      secrets:
-        - source: rust_build_config     # the name in the top-level secrets: block
-          target: build_config          # the id the builder's RUN --mount uses
-      args:
-        BUILDER_VERSION: ${RUST_BUILDER_VERSION}
-        DOCKER_VERSION: ${RUST_DOCKER_VERSION}
-        DOCKER_REGISTRY: ${DOCKER_REGISTRY}
-        BUILD_REGISTRY: ${BUILD_REGISTRY}
-        APP: remind
-        CACHE_COUNTER: ${CACHE_COUNTER}
-    entrypoint: ["/sbin/tini", "--", "/app/remind"]
-    command: ["--help"]
-    environment:
-      - NATS_URL=nats://nats:4222
-    profiles: ["tools"]
-
   waiter:
     image: ${BUILD_REGISTRY}/waiter:latest
     environment:

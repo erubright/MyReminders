@@ -39,7 +39,7 @@ container logs into `./logs`.
 
 ## Requirements
 
-Docker.
+Docker, and a [Rust toolchain](https://rustup.rs) for the `remind` CLI.
 
 Images are pulled from Docker Hub, which works without an account. If a build fails with
 a pull rate limit error, `docker login` with a free account raises the limit.
@@ -57,12 +57,19 @@ a pull rate limit error, `docker login` with a free account raises the limit.
 The services need to be running first (`./start.sh`). Then open http://localhost:8080 to
 add, edit, complete and delete reminders.
 
-The CLI runs in a container on the same network:
+The `remind` CLI runs natively. Install it once with:
 
 ```bash
-docker compose run --rm remind add "Buy groceries"
-docker compose run --rm remind list
-docker compose run --rm remind watch
+cargo install --path MyRemindersCli
+```
+
+It connects to `nats://localhost:4222` by default. Use `--server` or `NATS_URL` to point it
+at another NATS server.
+
+```bash
+remind add "Buy groceries"
+remind list
+remind watch
 ```
 
 `watch` prints every change as it happens. Leave it running, make some changes in the

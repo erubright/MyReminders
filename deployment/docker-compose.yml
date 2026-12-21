@@ -1,0 +1,63 @@
+# Homelab deployment for docker-node.
+#
+# Runs only the two .NET services. Postgres runs on TrueNAS, and NATS runs in its
+# own stack on this host, which creates the external "nats" network used below.
+#
+# Optional overrides, from the shell or a .env file next to this one:
+#   BUILD_VERSION         image tag to run (default 1.0.0)
+#   REMINDERS_DB_PASSWORD password for the remadmin Postgres user (default remadmin)
+#   APP_PORT              host port for the web UI (default 8080)
+name: myreminders
+
+services:
+  myremindersdb:
+    image: sea.vultrcr.com/erubrightprivate/myremindersdb:${BUILD_VERSION:-1.0.0}
+    container_name: myremindersdb
+    environment:
+      TZ: America/Los_Angeles
+      ASPNETCORE_ENVIRONMENT: Production
+      Info__App__Version: ${BUILD_VERSION:-1.0.0}
+      ConnectionStrings__RemindersDb: "Host=192.168.3.5;Port=5432;Database=my_reminders;Username=remadmin;Password=${REMINDERS_DB_PASSWORD:-remadmin}"
+      Nats__Url: nats://nats:4222
+    networks:
+      - default
+      - nats
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  myremindersapp:
+    image: sea.vultrcr.com/erubrightprivate/myremindersapp:${BUILD_VERSION:-1.0.0}
+    container_name: myremindersapp
+    environment:
+      TZ: America/Los_Angeles
+      ASPNETCORE_ENVIRONMENT: Production
+      Info__App__Version: ${BUILD_VERSION:-1.0.0}
+      RemindersApi__BaseUrl: http://myremindersdb:8080/
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      myremindersdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  nats:
+    name: nats
+    external: true

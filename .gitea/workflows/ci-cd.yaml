@@ -1,0 +1,127 @@
+name: CI/CD Pipeline
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  REGISTRY: ${{ secrets.VULTR_REGISTRY_URL }}
+  # Images promoted to release tags. The e2e test image stays at -rc.
+  IMAGES: myremindersdb myremindersapp
+  VERSION: ${{ github.ref_name }}.${{ github.run_number }}
+
+jobs:
+  build-rc:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ensure QEMU binfmt handlers
+        run: docker run --privileged --rm tonistiigi/binfmt --install all
+
+      - name: Login to VultrCR
+        run: |
+          echo "${{ secrets.VULTR_REGISTRY_PASSWORD }}" | \
+            docker login ${{ secrets.VULTR_REGISTRY_URL }} \
+              -u ${{ secrets.VULTR_REGISTRY_USER }} --password-stdin
+
+      # The .NET unit tests run inside this build; a failing test fails the job.
+      - name: Build and push RC images
+        run: ./build.sh --push -n gitea-actions-builder -bv "${VERSION}-rc"
+
+  test:
+    runs-on: self-hosted
+    needs: build-rc
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The RC images are private, so log in before the stack pulls them.
+      - name: Login to VultrCR
+        run: |
+          echo "${{ secrets.VULTR_REGISTRY_PASSWORD }}" | \
+            docker login ${{ secrets.VULTR_REGISTRY_URL }} \
+              -u ${{ secrets.VULTR_REGISTRY_USER }} --password-stdin
+
+      - name: Start the stack
+        run: ./start.sh -bv "${VERSION}-rc"
+
+      - name: Run end-to-end tests
+        run: ./test.sh -bv "${VERSION}-rc"
+
+      - name: Stop the stack
+        if: always()
+        run: |
+          ./stop.sh
+          # fluent-bit writes ./logs as root, which the runner user can't delete.
+          docker run --rm -v "$PWD:/work" alpine:3 rm -rf /work/logs
+
+  promote:
+    runs-on: self-hosted
+    needs: test
+    steps:
+      - name: Login to VultrCR
+        run: |
+          echo "${{ secrets.VULTR_REGISTRY_PASSWORD }}" | \
+            docker login ${{ secrets.VULTR_REGISTRY_URL }} \
+              -u ${{ secrets.VULTR_REGISTRY_USER }} --password-stdin
+
+      - name: Promote RC to release tags
+        run: |
+          for image in $IMAGES; do
+            docker buildx imagetools create \
+              -t "${REGISTRY}/${image}:${VERSION}" \
+              -t "${REGISTRY}/${image}:latest" \
+              "${REGISTRY}/${image}:${VERSION}-rc"
+          done
+
+  deploy-docker:
+    runs-on: self-hosted
+    needs: promote
+    env:
+      # Host name must match the runner user's ~/.ssh/known_hosts entry
+      DOCKER_HOST: ssh://debian@docker-node
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Login to VultrCR
+        run: |
+          echo "${{ secrets.VULTR_REGISTRY_PASSWORD }}" | \
+            docker login ${{ secrets.VULTR_REGISTRY_URL }} \
+              -u ${{ secrets.VULTR_REGISTRY_USER }} --password-stdin
+
+      - name: Deploy to docker-node
+        env:
+          # Optional secret; the compose file falls back to its default if unset.
+          REMINDERS_DB_PASSWORD: ${{ secrets.REMINDERS_DB_PASSWORD }}
+        run: |
+          export BUILD_VERSION="${VERSION}"
+          docker compose -f deployment/docker-compose.yml up -d --pull always --wait --wait-timeout 120
+          docker compose -f deployment/docker-compose.yml ps
+
+  notify:
+    runs-on: self-hosted
+    needs: [build-rc, test, promote, deploy-docker]
+    if: always()
+    steps:
+      - name: Send notification
+        run: |
+          STATUS="success"
+          if [ "${{ needs.build-rc.result }}" != "success" ] || \
+             [ "${{ needs.test.result }}" != "success" ] || \
+             [ "${{ needs.promote.result }}" != "success" ] || \
+             [ "${{ needs.deploy-docker.result }}" != "success" ]; then
+            STATUS="failure"
+          fi
+
+          curl -s -X POST "${{ secrets.N8N_WEBHOOK_URL }}" \
+            -H "Content-Type: application/json" \
+            -d "{
+              \"project\": \"MyReminders\",
+              \"status\": \"${STATUS}\",
+              \"version\": \"${{ env.VERSION }}\",
+              \"tag\": \"${{ github.ref_name }}\",
+              \"run_url\": \"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"
+            }" || true

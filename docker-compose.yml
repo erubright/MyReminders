@@ -73,6 +73,4 @@ services:
 secrets:
   dotnet_build_config:
     file: $HOME/.nuget/NuGet/NuGet.Config # Path to your local settings.xml
-  rust_build_config:
-    file: $HOME/.cargo/config.toml # Path to your local settings.xml
 

@@ -6,7 +6,6 @@ main() {
     load_env
     docker rmi "${DOCKER_REGISTRY}/myremindersdb:local"
     docker rmi "${DOCKER_REGISTRY}/myremindersapp:local"
-    docker rmi "${DOCKER_REGISTRY}/remind:local"
     docker rmi "${DOCKER_REGISTRY}/myreminders-e2e:local"
     rm -f ./logs/*
 }

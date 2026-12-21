@@ -38,7 +38,7 @@ main() {
     [ -n "$TEST_APP" ] || die "The variable TEST_APP is not set in the .env file. If there are intentionally no integration tests for this project, use TEST_APP=None to indicate this."
     if [ "None" != "$TEST_APP" ]; then
       log_debug "Building integration test image"
-      do_buildx_build "${TEST_APP}" app
+      do_buildx_build "${TEST_APP}" app "${TEST_OUTPUT_OPTIONS}"
     else
       # Set TEST_APP to the special value "None" for projects that have no integration tests.
       log_debug "No integration test defined"
@@ -54,12 +54,14 @@ parse_options() {
   BUILD_CONFIG=~/.cargo/config.toml
   DOTNET_BUILD_CONFIG=~/.nuget/NuGet/NuGet.Config
   OUTPUT_OPTIONS=--load
+  TEST_OUTPUT_OPTIONS=--load
   VERBOSE=0
   DEPLOY_LIBS=0
   while [ $# -gt 0 ]; do
     case "$1" in
-      -l|--load) OUTPUT_OPTIONS="--load" ;;
-      -p|--push) OUTPUT_OPTIONS="--push --platform=${PLATFORMS}" ;;
+      -l|--load) OUTPUT_OPTIONS="--load" TEST_OUTPUT_OPTIONS="--load" ;;
+      -p|--push) OUTPUT_OPTIONS="--push --platform=${PLATFORMS}"
+                 TEST_OUTPUT_OPTIONS="--push --platform=${TEST_PLATFORMS:-$PLATFORMS}" ;;
       -n|--buildx_name) BUILDX_NAME="$2"; shift ;;
       -a|--buildx_args) BUILDX_ARGS="$2"; shift ;;
       -c|--cache_counter) CACHE_COUNTER="$2"; shift ;;
@@ -91,6 +93,7 @@ parse_options() {
 
 log_config() {
   log_debug "output type: $OUTPUT_OPTIONS"
+  log_debug "test output type: $TEST_OUTPUT_OPTIONS"
   log_debug "generic_args: $GENERIC_ARGS"
   [ -n "$BUILD_VERSION" ] && log_debug "building version: $BUILD_VERSION"
   [ -n "$BUILDX_NAME" ] && log_debug "buildx_name: $BUILDX_NAME"
@@ -128,6 +131,7 @@ do_buildx_build() {
   local deployable_lower
   deployable_lower=$(printf '%s' "$deployable" | awk '{print tolower($0)}')
   local target="$2"
+  local output_options="${3:-$OUTPUT_OPTIONS}"
   local secret_args=()
     [ -f "$BUILD_CONFIG" ] && secret_args=(--secret "id=build_config,src=${BUILD_CONFIG}")
   log_info "===== Build $deployable: $target ====="
@@ -143,7 +147,7 @@ do_buildx_build() {
     --build-arg "BUILD_REGISTRY=${BUILD_REGISTRY}" \
     --build-arg "APP=${deployable}" \
     --build-arg "CACHE_COUNTER=${CACHE_COUNTER}" \
-    ${OUTPUT_OPTIONS} \
+    ${output_options} \
     "${GENERIC_ARGS[@]}" \
     . || die "do_buildx_build=> error...exiting!"
 }
@@ -233,7 +237,7 @@ is_deploy_libs() {
 print_usage() {
   echo "build.sh arguments:"
   echo "  -l --load: default output to local docker image storage"
-  echo "  -p --push: output to repository for platform: ${PLATFORMS}"
+  echo "  -p --push: output to repository for platform: ${PLATFORMS} (test image: ${TEST_PLATFORMS:-$PLATFORMS})"
   echo "  -n --buildx_name: buildx builder name"
   echo "  -a --buildx_args: buildx optional arguments"
   echo "  -c --cache_counter: incrementing value on each invocation to invalidate docker build cache"

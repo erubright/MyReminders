@@ -6,7 +6,8 @@ ARG DOCKER_VERSION
 ARG APP
 ARG APPLICATION_USER=app_user
 
-FROM ${BUILD_REGISTRY}/cargo-builder:${BUILDER_VERSION} AS builder
+# Runs natively and cross-compiles for TARGETPLATFORM with cargo-zigbuild
+FROM --platform=${BUILDPLATFORM} ${BUILD_REGISTRY}/cargo-multiarch-builder:${BUILDER_VERSION} AS builder
 
 FROM ${BUILD_REGISTRY}/docker-image:${DOCKER_VERSION} AS app
 ARG APP
